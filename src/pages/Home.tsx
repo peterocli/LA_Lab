@@ -9,7 +9,9 @@ const modules: Array<{ title: string; kicker: string; description: string; page:
 export function Home({ navigate }: { navigate: (page: Page) => void }) {
   return <main className="home-page">
     <section className="home-hero">
-      <div className="hero-background" aria-hidden="true" style={{ backgroundImage: `linear-gradient(90deg,rgba(250,252,255,.9) 0%,rgba(250,252,255,.55) 45%,rgba(250,252,255,.05) 78%),url('${import.meta.env.BASE_URL}linear-algebra-hero.png')` }} />
+      <div className="hero-background" aria-hidden="true">
+        <img src={`${import.meta.env.BASE_URL}linear-algebra-hero.png`} alt="" fetchPriority="high" />
+      </div>
       <div className="hero-content page-shell">
         <span className="hero-badge"><i /> 交互式线性代数实验系统</span>
         <h1>让抽象的数学，<br/><strong>变得触手可及。</strong></h1>
@@ -21,8 +23,8 @@ export function Home({ navigate }: { navigate: (page: Page) => void }) {
     <section className="module-section page-shell">
       <header className="module-heading"><div><span>探索实验室</span><h2>从哪里开始？</h2></div><p>选择一种方式，建立属于你的数学直觉。</p></header>
       <div className="module-cards">
-        {modules.map(module => <button className={`module-card ${module.color}`} key={module.title} onClick={() => navigate(module.page)}>
-          <div className="module-image"><img src={`${import.meta.env.BASE_URL}${module.image}`} alt="" /></div>
+        {modules.map(module => <button className={`module-card ${module.color}`} key={module.title} onClick={() => navigate(module.page)} aria-label={`进入${module.title}模块`}>
+          <div className="module-image"><img src={`${import.meta.env.BASE_URL}${module.image}`} alt={`${module.title}主题图`} width="1536" height="1024" /></div>
           <span className="module-kicker">{module.kicker}</span>
           <h3>{module.title}</h3><p>{module.description}</p>
           <div className="module-link">进入模块 <span>→</span></div>
