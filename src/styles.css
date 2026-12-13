@@ -1161,6 +1161,16 @@ body{font-size:17px}
 }
 
 /* Shared controls and narrow layouts */
+.home-copyright{
+  padding:20px 12px;
+  border-top:1px solid #e2e8f0;
+  background:#f6f8fb;
+  color:#58677d;
+  font-size:.9375rem;
+  line-height:1.6;
+  text-align:center;
+  text-wrap:balance;
+}
 body{min-width:0}
 .brand span{font-family:ui-monospace,monospace}
 .nav-links button[aria-current=page]{background:#e6f1ff;color:#075eb3}

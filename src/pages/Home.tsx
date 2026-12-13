@@ -32,5 +32,6 @@ export function Home({ navigate }: { navigate: (page: Page) => void }) {
       </div>
     </section>
     <section className="home-statement"><span>Think in vectors.</span><h2>看见结构，理解变化。</h2><p>不是记住公式，而是理解公式正在做什么。</p></section>
+    <footer className="home-copyright">© 版权所有：讲线代的李老师（NCEPU）</footer>
   </main>
 }
