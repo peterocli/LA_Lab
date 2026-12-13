@@ -97,7 +97,7 @@ function GramCanvas2D({ data }: { data: GramData }) {
   const screen = (vector: number[]): Vector2 => [center[0] + vector[0] * unit, center[1] - vector[1] * unit]
   const arrow = (vector: number[], color: string, id: string, label: string, labelOffset: Vector2) => {
     const end = screen(vector)
-    return <g>
+    return <g key={label}>
       <line x1={center[0]} y1={center[1]} x2={end[0]} y2={end[1]} stroke={color}
         strokeWidth="3" markerEnd={`url(#${id})`} />
       <text x={end[0] + labelOffset[0]} y={end[1] + labelOffset[1]} fill={color}>{label}</text>

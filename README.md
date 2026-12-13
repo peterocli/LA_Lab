@@ -11,12 +11,19 @@
 
 ## 本地运行
 
-需要 Node.js 20 或更高版本。
+推荐 Node.js 22.13 或更高版本。可使用 npm 或 pnpm，以下命令任选一组。
+
+```bash
+npm install
+npm run dev
+```
 
 ```bash
 pnpm install
 pnpm run dev
 ```
+
+打开终端输出的本地链接。用 `npm test` 或 `pnpm test` 运行数学回归测试。
 
 ## 生产构建
 

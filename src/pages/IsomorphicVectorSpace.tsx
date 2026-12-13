@@ -29,6 +29,7 @@ export function IsomorphicVectorSpace({ navigate }: { navigate: (page: Page) => 
   const progressRef = useRef(.125)
   const transformed = transform(matrix, vector)
   const orthonormal = hasOrthonormalColumns(matrix)
+  const normalized = orthonormalizeColumns(matrix)
   const originalSelected = matricesEqual(matrix, originalMatrix)
 
   const remember = (nextVector: Vector2, nextProgress?: number) => {
@@ -65,10 +66,10 @@ export function IsomorphicVectorSpace({ navigate }: { navigate: (page: Page) => 
   }
 
   const useOrthonormalMatrix = () => {
-    if (orthonormal) return
+    if (orthonormal || !normalized) return
     const sourceMatrix = copyMatrix(matrix)
     setOriginalMatrix(sourceMatrix)
-    setMatrix(orthonormalizeColumns(sourceMatrix))
+    setMatrix(normalized)
   }
 
   return <main className="interactive-page page-shell">
@@ -91,8 +92,8 @@ export function IsomorphicVectorSpace({ navigate }: { navigate: (page: Page) => 
           <button className={originalSelected ? 'active' : ''} onClick={() => setMatrix(copyMatrix(originalMatrix))}>
             <span>原矩阵 A</span><strong>恢复最近编辑值</strong>
           </button>
-          <button className={orthonormal ? 'active' : ''} onClick={useOrthonormalMatrix}>
-            <span>规范正交列矩阵</span><strong>保持原列空间</strong>
+          <button className={orthonormal ? 'active' : ''} disabled={!normalized} onClick={useOrthonormalMatrix}>
+            <span>规范正交列矩阵</span><strong>{normalized ? '保持原列空间' : '两列相关，请先修改矩阵'}</strong>
           </button>
         </div>
         <div className="shape-selector" aria-label="选择二维图形">
@@ -112,7 +113,7 @@ export function IsomorphicVectorSpace({ navigate }: { navigate: (page: Page) => 
           <div><span>v</span><strong>({vector.map(formatNumber).join(', ')})</strong></div>
           <div><span>Av</span><strong>({transformed.map(formatNumber).join(', ')})</strong></div>
         </div>
-        <div className="normal-equation">{orthonormal ? 'AᵀA = I₂，‖Av‖ = ‖v‖' : 'A : R² → Im(A) ⊂ R³'}</div>
+        <div className="normal-equation">{!normalized ? '列秩不足，映射不是同构。' : orthonormal ? 'AᵀA = I₂，‖Av‖ = ‖v‖' : 'A : R² → Im(A) ⊂ R³'}</div>
       </aside>
       <article className="interactive-canvas-card isomorphism-card">
         <header><h2>二维图形与三维像空间</h2><p>两侧采用统一单位尺度，直接比较 v 与 Av 的长度和方向。</p></header>
@@ -335,13 +336,13 @@ function orthonormalizeColumns(matrix: number[][]) {
   const first: Vector3 = [matrix[0][0], matrix[1][0], matrix[2][0]]
   const second: Vector3 = [matrix[0][1], matrix[1][1], matrix[2][1]]
   const firstLength = norm3(first)
-  if (firstLength < 1e-8) return matrix
+  if (firstLength < 1e-8) return null
 
   const firstUnit = scale3(first, 1 / firstLength)
   const projectionLength = dot3(second, firstUnit)
   const residual = second.map((value, index) => value - projectionLength * firstUnit[index]) as Vector3
   const residualLength = norm3(residual)
-  if (residualLength < 1e-8) return matrix
+  if (residualLength < 1e-8) return null
 
   const secondUnit = scale3(residual, 1 / residualLength)
   return matrix.map((_, row) => [firstUnit[row], secondUnit[row]])

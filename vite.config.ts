@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { pathMap } from './src/routes'
 
 function sites() {
   let root = process.cwd()
@@ -13,6 +14,16 @@ function sites() {
       root = config.root
     },
     async closeBundle() {
+      if (process.env.GITHUB_ACTIONS) {
+        // Give bookmarked lab pages real HTML entry points on GitHub Pages.
+        for (const route of [...Object.values(pathMap), '/experiments']) {
+          if (route === '/') continue
+          const directory = resolve(root, 'dist', route.slice(1))
+          await mkdir(directory, { recursive: true })
+          await cp(resolve(root, 'dist/index.html'), resolve(directory, 'index.html'))
+        }
+        return
+      }
       const metadataDirectory = resolve(root, 'dist', '.openai')
       const serverDirectory = resolve(root, 'dist', 'server')
       await rm(metadataDirectory, { recursive: true, force: true })

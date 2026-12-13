@@ -1,16 +1,16 @@
 import type { Page } from '../types'
 
 const modules: Array<{ title: string; kicker: string; description: string; page: Page; image: string; color: string }> = [
-  { title: '计算工具', kicker: 'CALCULATE', description: '快速完成矩阵运算，清晰呈现每一步结果。', page: 'calculator', image: 'module-calculator.png', color: 'blue' },
-  { title: '可视化展示', kicker: 'VISUALIZE', description: '拖动参数，让向量与空间变化真正看得见。', page: 'experiments', image: 'module-visualize.png', color: 'violet' },
-  { title: '应用项目', kicker: 'BUILD', description: '领取真实任务，用实验、证据和模型完成一份解决方案。', page: 'applications', image: 'module-applications.png', color: 'cyan' },
+  { title: '计算工具', kicker: 'CALCULATE', description: '快速完成矩阵运算，清晰呈现每一步结果。', page: 'calculator', image: 'module-calculator.jpg', color: 'blue' },
+  { title: '可视化展示', kicker: 'VISUALIZE', description: '拖动参数，让向量与空间变化真正看得见。', page: 'experiments', image: 'module-visualize.jpg', color: 'violet' },
+  { title: '应用项目', kicker: 'BUILD', description: '领取真实任务，用实验、证据和模型完成一份解决方案。', page: 'applications', image: 'module-applications.jpg', color: 'cyan' },
 ]
 
 export function Home({ navigate }: { navigate: (page: Page) => void }) {
   return <main className="home-page">
     <section className="home-hero">
       <div className="hero-background" aria-hidden="true">
-        <img src={`${import.meta.env.BASE_URL}linear-algebra-hero.png`} alt="" fetchPriority="high" />
+        <img src={`${import.meta.env.BASE_URL}linear-algebra-hero.jpg`} alt="" fetchPriority="high" />
       </div>
       <div className="hero-content page-shell">
         <span className="hero-badge"><i /> 交互式线性代数实验系统</span>

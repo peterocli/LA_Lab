@@ -1,8 +1,8 @@
+import { svd2, multiplyVector as multiply } from '../utils/matrix'
 import { useMemo, useState, type CSSProperties } from 'react'
 import type { Matrix2, Page, Vector2 } from '../types'
 import { formatNumber } from '../utils/matrix'
 
-type SvdResult = { U: Matrix2; sigma: Matrix2; Vt: Matrix2; sigma1: number; sigma2: number }
 type VectorStageProps = { center: Vector2; vector: Vector2; scale: number; label: string; color: string; marker: string; size?: number }
 
 const WIDTH = 1000
@@ -125,23 +125,5 @@ function Operator({ x, y, symbol, caption, compact = false }: { x: number; y: nu
   return <g><line x1={x - (compact ? 34 : 70)} y1={y} x2={x + (compact ? 34 : 70)} y2={y} className="svd-route-line" /><circle cx={x} cy={y} r={compact ? 24 : 29} className="svd-operator-circle" /><text x={x} y={y + 6} textAnchor="middle" className="svd-operator-symbol">{symbol}</text><text x={x} y={y + (compact ? 43 : 49)} textAnchor="middle" className="svd-operator-caption">{caption}</text></g>
 }
 
-function svd2(matrix: Matrix2): SvdResult {
-  const [[a, b], [c, d]] = matrix
-  const s11 = a * a + c * c, s12 = a * b + c * d, s22 = b * b + d * d
-  const trace = s11 + s22, root = Math.sqrt(Math.max(0, (s11 - s22) ** 2 + 4 * s12 * s12))
-  const lambda1 = (trace + root) / 2, lambda2 = (trace - root) / 2
-  const sigma1 = Math.sqrt(Math.max(0, lambda1)), sigma2 = Math.sqrt(Math.max(0, lambda2))
-  let v1: Vector2
-  if (Math.abs(s12) > 1e-10) v1 = normalize2([s12, lambda1 - s11])
-  else v1 = s11 >= s22 ? [1, 0] : [0, 1]
-  const v2: Vector2 = [-v1[1], v1[0]]
-  const av1 = multiply(matrix, v1), av2 = multiply(matrix, v2)
-  const u1: Vector2 = sigma1 > 1e-10 ? [av1[0] / sigma1, av1[1] / sigma1] : [1, 0]
-  const u2: Vector2 = sigma2 > 1e-10 ? [av2[0] / sigma2, av2[1] / sigma2] : [-u1[1], u1[0]]
-  return { U: [[u1[0], u2[0]], [u1[1], u2[1]]], sigma: [[sigma1, 0], [0, sigma2]], Vt: [[v1[0], v1[1]], [v2[0], v2[1]]], sigma1, sigma2 }
-}
-
-function normalize2([x, y]: Vector2): Vector2 { const norm = Math.hypot(x, y); return norm < 1e-10 ? [1, 0] : [x / norm, y / norm] }
-function multiply(matrix: Matrix2, [x, y]: Vector2): Vector2 { return [matrix[0][0] * x + matrix[0][1] * y, matrix[1][0] * x + matrix[1][1] * y] }
 function vectorText([x, y]: Vector2) { return `(${formatNumber(x)}, ${formatNumber(y)})` }
 function formatScientific(value: number) { return value < 1e-10 ? '0' : value.toExponential(2) }

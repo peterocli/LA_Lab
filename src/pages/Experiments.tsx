@@ -6,7 +6,7 @@ const cards = [
   { number: '03', title: '特征值与特征子空间', text: '编辑方阵，观察特征值、特征子空间及其基向量。', page: 'eigenvectors' as Page, symbol: 'eigen' },
   { number: '04', title: '线性方程组的几何意义', text: '编辑二维或三维方程系数，观察直线、平面与解集的关系。', page: 'linear-system-geometry' as Page, symbol: 'system' },
   { number: '05', title: '正交投影与施密特正交化', text: '编辑二阶或三阶矩阵，通过连续投影分解得到相互正交的列向量组。', page: 'orthogonal-projection' as Page, symbol: 'projection' },
-  { number: '06', title: '奇异值分解的几何意义', text: '编辑矩阵，观察单位圆如何沿奇异方向变成椭圆。', page: 'svd-geometry' as Page, symbol: 'svd' },
+  { number: '06', title: '奇异值分解的几何意义', text: '比较直接计算 Av 与依次经过 Vᵀ、Σ、U 的变换路径。', page: 'svd-geometry' as Page, symbol: 'svd' },
   { number: '07', title: '同构向量空间', text: '沿圆、三角形或字母 A 拖动向量，观察图形在 R³ 像空间中的变化。', page: 'isomorphic-vector-space' as Page, symbol: 'isomorphism' },
 ]
 
@@ -25,10 +25,10 @@ export function Experiments({ navigate }: { navigate: (page: Page) => void }) {
     <button className="back-link" onClick={() => navigate('home')}>← 返回首页</button>
     <header className="page-title"><span className="eyebrow">选择一个实验</span><h1>从直觉开始理解</h1><p>每个实验都可以动手调整。试一试，再观察发生了什么。</p></header>
     <section className="cards">
-      {cards.map(card => <article className="experiment-card active" key={card.number} onClick={() => navigate(card.page)}>
+      {cards.map(card => <article className="experiment-card active" key={card.number}>
         <div className="card-top"><span>{card.number}</span><b className="available-badge">可交互</b></div>
         <CardSymbol type={card.symbol}/><h2>{card.title}</h2><p>{card.text}</p>
-        <button onClick={() => navigate(card.page)}>进入实验 <span>→</span></button>
+        <button aria-label={`进入实验：${card.title}`} onClick={() => navigate(card.page)}>进入实验 <span>→</span></button>
       </article>)}
     </section>
   </main>

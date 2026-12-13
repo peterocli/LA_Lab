@@ -32,11 +32,11 @@ export function MatrixControls({ matrix, onChange, onReset }: Props) {
     if (mode === 'y') return [[-1, 0], [0, 1]]
     if (mode === 'origin') return [[-1, 0], [0, -1]]
     const denominator = 1 + k * k
-    return [[rounded((1-k*k)/denominator), rounded(2*k/denominator)], [rounded(2*k/denominator), rounded((k*k-1)/denominator)]]
+    return [[((1-k*k)/denominator), (2*k/denominator)], [(2*k/denominator), ((k*k-1)/denominator)]]
   }
   const shearMatrix = (mode: ShearMode, k = shearK): Matrix2 => mode === 'x' ? [[1, k], [0, 1]] : [[1, 0], [k, 1]]
   const scaleMatrix = (x = scaleX, y = scaleY): Matrix2 => [[x, 0], [0, y]]
-  const rotationMatrix = (degrees: number): Matrix2 => { const radians = degrees * Math.PI / 180; const cosine = rounded(Math.cos(radians)); const sine = rounded(Math.sin(radians)); return [[cosine, -sine], [sine, cosine]] }
+  const rotationMatrix = (degrees: number): Matrix2 => { const radians = degrees * Math.PI / 180; const cosine = (Math.cos(radians)); const sine = (Math.sin(radians)); return [[cosine, -sine], [sine, cosine]] }
 
   const selectKind = (next: TransformKind) => {
     setKind(next)

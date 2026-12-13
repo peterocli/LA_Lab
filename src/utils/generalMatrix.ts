@@ -118,33 +118,61 @@ export function gramSchmidt(matrix: Matrix): Matrix | null {
   return clean(matrix.map((_, row) => orthonormal.map(column => column[row])))
 }
 
-function multiply(left: Matrix, right: Matrix): Matrix {
-  return left.map(row => right[0].map((_, col) => row.reduce((sum, value, index) => sum + value * right[index][col], 0)))
-}
-
-function qrDecompose(matrix: Matrix) {
-  const q = gramSchmidt(matrix)
-  if (!q) return null
-  const transpose = q[0].map((_, col) => q.map(row => row[col]))
-  return { q, r: multiply(transpose, matrix) }
+// Orthogonal similarity step RQ + shift·I. Householder reflections
+// remain defined when A - shift·I is singular (e.g. repeated eigenvalues).
+function qrStep(matrix: Matrix, shift: number) {
+  const r = matrix.map((row, i) => row.map((x, j) => i === j ? x - shift : x))
+  const reflectors: number[][] = []
+  for (let k = 0; k < r.length - 1; k++) {
+    const v = r.map((row, i) => i < k ? 0 : row[k])
+    v[k] += (v[k] >= 0 ? 1 : -1) * Math.hypot(...v)
+    const norm = Math.hypot(...v)
+    if (!norm) continue
+    const u = v.map(x => x / norm)
+    reflectors.push(u)
+    for (let j = k; j < r.length; j++) {
+      const dot = u.reduce((sum, x, i) => sum + x * r[i][j], 0)
+      r.forEach((row, i) => { row[j] -= 2 * dot * u[i] })
+    }
+  }
+  for (const u of reflectors) {
+    for (const row of r) {
+      const dot = u.reduce((sum, x, j) => sum + x * row[j], 0)
+      u.forEach((x, j) => { row[j] -= 2 * dot * x })
+    }
+  }
+  r.forEach((row, i) => { row[i] += shift })
+  return r
 }
 
 export function approximateEigenvalues(input: Matrix): number[] | null {
-  if (!input.length || input.length !== input[0].length) return null
-  if (input.length === 2) {
-    const trace = input[0][0] + input[1][1]
-    const det = input[0][0] * input[1][1] - input[0][1] * input[1][0]
-    const delta = trace * trace - 4 * det
-    if (delta < 0) return null
-    return [(trace + Math.sqrt(delta)) / 2, (trace - Math.sqrt(delta)) / 2]
+  if (!input.length || input.some(row => row.length !== input.length)) return null
+  const scale = Math.max(...input.flat().map(Math.abs)) || 1
+  let a = input.map(row => row.map(x => x / scale))
+  const roots: number[] = []
+  for (let step = 0; step < 500 && a.length; step++) {
+    const i = a.length - 1
+    const d = a[i][i]
+    if (Math.hypot(...a[i].slice(0, i)) < 1e-13) {
+      roots.push(d)
+      a = a.slice(0, i).map(row => row.slice(0, i))
+      continue
+    }
+    const mid = (a[i-1][i-1] + d) / 2
+    const delta = (mid - d) ** 2 + a[i-1][i] * a[i][i-1]
+    const gap = Math.sqrt(Math.max(0, delta))
+    // A decoupled 2×2 block must be solved as a pair, not read off the diagonal.
+    if (Math.hypot(...a[i].slice(0, i-1), ...a[i-1].slice(0, i-1)) < 1e-13) {
+      if (delta < -1e-14) return null
+      roots.push(mid + gap, mid - gap)
+      a = a.slice(0, i-1).map(row => row.slice(0, i-1))
+      continue
+    }
+    const shift = mid + (d >= mid ? gap : -gap)
+    a = qrStep(a, step % 24 === 23 ? d + 0.25 : shift)
   }
-  let current = input.map(row => [...row])
-  for (let step = 0; step < 100; step++) {
-    const qr = qrDecompose(current)
-    if (!qr) return null
-    current = multiply(qr.r, qr.q)
-  }
-  return current.map((row, index) => row[index])
+  if (a.length || !roots.every(Number.isFinite)) return null
+  return roots.map(x => Math.abs(x) < 1e-14 ? 0 : x * scale).sort((x, y) => y - x)
 }
 
 function clean(matrix: Matrix) {

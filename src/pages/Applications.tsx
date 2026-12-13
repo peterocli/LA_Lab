@@ -1,3 +1,4 @@
+import { SECRET_PRIME, modPrime, solveModularSystem } from '../utils/secretSharing'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import type { Page } from '../types'
@@ -269,18 +270,22 @@ export function ApplicationDetail({ id, navigate }: { id: CaseId; navigate: (pag
   const [evidence, setEvidence] = useState('')
   const [reportChecks, setReportChecks] = useState([false, false, false])
   const [reflection, setReflection] = useState('')
-  const [submitted, setSubmitted] = useState(false)
+  const submitted = completed[4]
+  const invalidate = (stage: number) => {
+    setCompleted(current => current.map((done, i) => done && i !== stage && i !== 4))
+  }
   const progress = completed.filter(Boolean).length * 20
   const goTo = (target: string) => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const completeStage = (index: number, next?: string) => {
     setCompleted(current => current.map((value, itemIndex) => itemIndex === index ? true : value))
     if (next) window.setTimeout(() => goTo(next), 120)
   }
-  const reportReady = reportChecks.every(Boolean) && reflection.trim().length >= 12
+  const missingStages = projectStages.filter((_, i) => i < 4 && !completed[i])
+  const reportReady = !missingStages.length && reportChecks.every(Boolean) && reflection.trim().length >= 12
+  const report = [item.title, meta.mission, '初始判断：' + hypothesis, '实验记录：' + evidence, '结论：' + reflection].join('\n\n')
   const submitProject = () => {
     if (!reportReady) return
     completeStage(4)
-    setSubmitted(true)
   }
 
   return <main className={`case-page project-detail-page ${item.accent}`}><div className="page-shell">
@@ -306,7 +311,7 @@ export function ApplicationDetail({ id, navigate }: { id: CaseId; navigate: (pag
       <ProjectStageHeading number="02" title="形成猜想：先预测，再验证" description="选择你当前最认同的判断。稍后的实验会告诉你，它是否站得住脚。" />
       <div className="project-toolkit"><span>本项目工具箱</span><strong>{guide.knowledge}</strong><p>输入：{guide.input}</p><p>输出：{guide.output}</p></div>
       <div className="project-outcomes">{meta.outcomes.map((outcome, index) => <article key={outcome}><b>{index + 1}</b><span>完成后你能</span><strong>{outcome}</strong></article>)}</div>
-      <div className="project-hypothesis"><span>我的初始判断</span><div>{meta.hypotheses.map((option, index) => <button key={option} className={hypothesis === option ? 'selected' : ''} aria-pressed={hypothesis === option} onClick={() => setHypothesis(option)}><b>{String.fromCharCode(65 + index)}</b><span>{option}</span></button>)}</div>{hypothesis && <p>已记录。完成实验后，请回到这里检查你的判断。</p>}</div>
+      <div className="project-hypothesis"><span>我的初始判断</span><div>{meta.hypotheses.map((option, index) => <button key={option} className={hypothesis === option ? 'selected' : ''} aria-pressed={hypothesis === option} onClick={() => { if (hypothesis !== option) invalidate(1); setHypothesis(option) }}><b>{String.fromCharCode(65 + index)}</b><span>{option}</span></button>)}</div>{hypothesis && <p>已记录。完成实验后，请回到这里检查你的判断。</p>}</div>
       <ProjectStageFooter completed={completed[1]} disabled={!hypothesis} label={hypothesis ? '保存猜想，进入实验' : '请先选择一个判断'} onComplete={() => completeStage(1, 'project-lab')} />
     </section>
 
@@ -315,7 +320,7 @@ export function ApplicationDetail({ id, navigate }: { id: CaseId; navigate: (pag
       <LabGuide guide={guide}/>
       <div className="example-facts">{item.example.facts.map(fact => <span key={fact}>{fact}</span>)}</div>
       <CaseInteractive id={id}/>
-      <div className="project-evidence"><div><span>证据提示</span>{meta.evidencePrompts.map(prompt => <p key={prompt}>• {prompt}</p>)}<strong>{guide.observe}</strong></div><label><span>我的实验记录</span><textarea value={evidence} onChange={event => setEvidence(event.target.value)} placeholder="写下你改变了什么、观察到什么，以及哪一个数值或图形支持你的判断……"/><small>{evidence.trim().length < 8 ? '至少记录一句完整观察，才能继续。' : '观察已记录，可以进入模型解释。'}</small></label></div>
+      <div className="project-evidence"><div><span>证据提示</span>{meta.evidencePrompts.map(prompt => <p key={prompt}>• {prompt}</p>)}<strong>{guide.observe}</strong></div><label><span>我的实验记录</span><textarea value={evidence} onChange={event => { invalidate(2); setEvidence(event.target.value) }} placeholder="写下你改变了什么、观察到什么，以及哪一个数值或图形支持你的判断……"/><small>{evidence.trim().length < 8 ? '请用至少 8 个字写下观察。' : '观察已记录，可以进入模型解释。'}</small></label></div>
       <div className="project-challenge"><span>加分挑战</span><strong>{guide.challenge}</strong></div>
       <ProjectStageFooter completed={completed[2]} disabled={evidence.trim().length < 8} label={evidence.trim().length >= 8 ? '保存证据，解释模型' : '先写下实验观察'} onComplete={() => completeStage(2, 'project-model')} />
     </section>
@@ -330,8 +335,8 @@ export function ApplicationDetail({ id, navigate }: { id: CaseId; navigate: (pag
 
     <section className="project-stage project-report-stage" id="project-report">
       <ProjectStageHeading number="05" title="提交方案：用证据说服客户" description="一份好的项目结论不仅给出答案，还说明使用了什么模型、证据是否充分、方案有什么限制。" />
-      <div className="project-report-grid"><div className="project-solution-path"><span>可复用的求解流程</span>{item.solution.map((text, index) => <article key={text}><b>{String(index + 1).padStart(2, '0')}</b><p>{text}</p></article>)}</div><div className="project-submit-panel"><span>交付前检查</span>{['我明确回答了项目驱动问题', '我引用了实验中的数值或图形证据', '我说明了所用矩阵模型及其限制'].map((label, index) => <label key={label}><input type="checkbox" checked={reportChecks[index]} onChange={event => setReportChecks(current => current.map((value, itemIndex) => itemIndex === index ? event.target.checked : value))}/><span>{label}</span></label>)}<label className="project-reflection"><span>给客户的结论</span><textarea value={reflection} onChange={event => setReflection(event.target.value)} placeholder="用自己的话写出最终建议，并说明线性代数如何帮助你得到这个结论。"/></label><button disabled={!reportReady || submitted} onClick={submitProject}>{submitted ? '项目已提交 ✓' : '提交项目方案'}</button></div></div>
-      {submitted && <div className="project-complete-banner"><span>PROJECT {item.no} COMPLETED</span><h2>项目完成：你已经用线性代数解决了一个真实问题。</h2><p>{item.conclusion}</p><button onClick={() => navigate('applications')}>返回项目中心，领取下一个任务 <b>→</b></button></div>}
+      <div className="project-report-grid"><div className="project-solution-path"><span>可复用的求解流程</span>{item.solution.map((text, index) => <article key={text}><b>{String(index + 1).padStart(2, '0')}</b><p>{text}</p></article>)}</div><div className="project-submit-panel"><span>交付前检查</span>{['我明确回答了项目驱动问题', '我引用了实验中的数值或图形证据', '我说明了所用矩阵模型及其限制'].map((label, index) => <label key={label}><input type="checkbox" checked={reportChecks[index]} onChange={event => { invalidate(4); setReportChecks(current => current.map((value, itemIndex) => itemIndex === index ? event.target.checked : value)) }}/><span>{label}</span></label>)}<label className="project-reflection"><span>给客户的结论</span><textarea value={reflection} onChange={event => { invalidate(4); setReflection(event.target.value) }} placeholder="用自己的话写出最终建议，并说明线性代数如何帮助你得到这个结论。"/></label><p role="status">{missingStages.length ? `请先完成：${missingStages.map(stage => stage.label).join("、")}` : !reportChecks.every(Boolean) ? "请逐项完成交付检查。" : reflection.trim().length < 12 ? "结论至少需要 12 个字。" : "报告仅保留在当前页面，请下载保存。"}</p><button disabled={!reportReady || submitted} onClick={submitProject}>{submitted ? '项目已完成 ✓' : '完成项目报告'}</button></div></div>
+      {submitted && <div className="project-complete-banner"><span>PROJECT {item.no} COMPLETED</span><h2>项目完成：你已经用线性代数解决了一个真实问题。</h2><p>{item.conclusion}</p><a download={`${item.title}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(report)}`}>下载项目报告</a><button onClick={() => navigate('applications')}>返回项目中心，领取下一个任务 <b>→</b></button></div>}
     </section>
   </div></main>
 }
@@ -406,7 +411,8 @@ function PcaDemo() {
   let principal=[b,lambda1-a];if(Math.hypot(...principal)<1e-8)principal=[1,0];const norm=Math.hypot(...principal);principal=principal.map(value=>value/norm)
   const contribution=lambda1/(lambda1+lambda2)*100
   const reconstructionError=Math.sqrt(Math.max(0,lambda2)*(points.length-1)/points.length)
-  const screen=([x,y]:number[])=>[320+x*74,180-y*74]
+  const scale = Math.min(74, 150 / Math.max(...centered.map(p => Math.hypot(...p))))
+  const screen=([x,y]:number[])=>[320+x*scale,180-y*scale]
   const axisStart=screen(principal.map(value=>-value*4)),axisEnd=screen(principal.map(value=>value*4))
   return <div className="case-demo demo-layout"><div className="demo-controls"><span className="demo-label">改变数据并观察降维</span><div className="demo-quick-actions"><button onClick={()=>{setAngle(28);setNoise(.2)}}>低噪声</button><button onClick={()=>{setAngle(28);setNoise(1.25)}}>高噪声</button><button onClick={()=>setShowProjection(value=>!value)}>{showProjection?'隐藏投影':'显示投影'}</button></div><DemoRange label="数据云方向" value={angle} min={-80} max={80} step={1} suffix="°" onChange={setAngle}/><DemoRange label="垂直噪声" value={noise} min={.1} max={1.5} step={.05} onChange={setNoise}/><label className="demo-check"><input type="checkbox" checked={showProjection} onChange={event=>setShowProjection(event.target.checked)}/><span>显示样本到一维主轴的投影</span></label><div className="pca-metrics"><div><span>λ₁</span><strong>{formatNumber(lambda1)}</strong></div><div><span>λ₂</span><strong>{formatNumber(lambda2)}</strong></div><div><span>方差保留率</span><strong>{formatNumber(contribution)}%</strong></div><div><span>一维重构 RMSE</span><strong>{formatNumber(reconstructionError)}</strong></div></div></div><div className="demo-stage"><header><b>数据云、主轴与重构点</b><span>虚线主轴 q₁ 最大化投影方差</span></header><svg viewBox="0 0 640 360" role="img" aria-label="可调节方向、噪声并显示一维重构误差的主成分分析示例"><rect width="640" height="360" rx="20" fill="#faf8ff"/><line x1="40" y1="180" x2="600" y2="180" stroke="#d9d3ed"/><line x1="320" y1="25" x2="320" y2="335" stroke="#d9d3ed"/><line x1={axisStart[0]} y1={axisStart[1]} x2={axisEnd[0]} y2={axisEnd[1]} stroke="#755be2" strokeWidth="3" strokeDasharray="8 7"/>{centered.map((point,index)=>{const projection=point[0]*principal[0]+point[1]*principal[1];const projected=screen([principal[0]*projection,principal[1]*projection]);const plotted=screen(point);return <g key={index}>{showProjection&&<><line x1={plotted[0]} y1={plotted[1]} x2={projected[0]} y2={projected[1]} stroke="#a99dde" strokeDasharray="3 5" opacity=".55"/><circle cx={projected[0]} cy={projected[1]} r="4" fill="#755be2"/></>}<circle cx={plotted[0]} cy={plotted[1]} r="6" fill="#fff" stroke="#755be2" strokeWidth="3"/></g>})}<text x="24" y="34" fill="#746d8b">Z=Xcq₁，X̂=Zq₁ᵀ</text></svg></div></div>
 }
@@ -417,11 +423,11 @@ function SearchDemo() {
   const [semanticX,setSemanticX]=useState(.92),[semanticY,setSemanticY]=useState(.3)
   const [queryName,setQueryName]=useState('轻量露营')
   const query=[semanticX,semanticY]
-  const results=searchItems.map(item=>({...item,score:cosineSimilarity(query,item.vector)})).sort((left,right)=>right.score-left.score)
+  const results=Math.hypot(...query) === 0 ? [] : searchItems.map(item=>({...item,score:cosineSimilarity(query,item.vector)})).sort((left,right)=>right.score-left.score)
   const plot=([x,y]:number[])=>[170+x*120,150-y*120]
   const qEnd=plot(query)
   const choosePreset=(preset:typeof queryPresets[number])=>{setQueryName(preset.name);setSemanticX(preset.vector[0]);setSemanticY(preset.vector[1])}
-  return <div className="case-demo demo-layout"><div className="demo-controls"><span className="demo-label">选择或编辑查询向量</span><div className="query-presets">{queryPresets.map(preset=><button className={queryName===preset.name?'active':''} key={preset.name} onClick={()=>choosePreset(preset)}>{preset.name}</button>)}</div><DemoRange label="户外倾向（x）" value={semanticX} min={-1} max={1} step={.05} onChange={value=>{setSemanticX(value);setQueryName('自定义')}}/><DemoRange label="技术倾向（y）" value={semanticY} min={-1} max={1} step={.05} onChange={value=>{setSemanticY(value);setQueryName('自定义')}}/><div className="query-vector"><span>{queryName}</span>q = ({formatNumber(semanticX)}, {formatNumber(semanticY)})</div><div className="ranking">{results.map((item,index)=><div key={item.name}><b>{index+1}</b><span>{item.name}<i style={{width:`${(item.score+1)*50}%`}}/></span><strong>{formatNumber(item.score)}</strong></div>)}</div></div><div className="demo-stage search-stage"><header><b>二维语义空间</b><span>夹角越小，余弦相似度越高</span></header><svg viewBox="0 0 340 300" role="img" aria-label="可选择查询预设、编辑查询向量并观察余弦相似度排序"><rect width="340" height="300" rx="20" fill="#f4fcfb"/><line x1="25" y1="150" x2="315" y2="150" stroke="#bcdedb"/><line x1="170" y1="20" x2="170" y2="280" stroke="#bcdedb"/><text x="252" y="143" fill="#6f8888">户外 +</text><text x="8" y="143" fill="#6f8888">− 居家</text><text x="177" y="25" fill="#6f8888">技术 +</text>{searchItems.map((item,index)=>{const point=plot(item.vector);return <g key={item.name}><circle cx={point[0]} cy={point[1]} r="7" fill={index<2?'#27aeb6':'#829fa2'}/><text x={point[0]+8} y={point[1]-7} fill="#52696b">{item.name.slice(0,4)}</text></g>})}<line x1="170" y1="150" x2={qEnd[0]} y2={qEnd[1]} stroke="#147ce5" strokeWidth="4"/><circle cx={qEnd[0]} cy={qEnd[1]} r="7" fill="#fff" stroke="#147ce5" strokeWidth="3"/><text x={qEnd[0]+9} y={qEnd[1]+16} fill="#147ce5">q</text></svg></div></div>
+  return <div className="case-demo demo-layout"><div className="demo-controls"><span className="demo-label">选择或编辑查询向量</span><div className="query-presets">{queryPresets.map(preset=><button className={queryName===preset.name?'active':''} key={preset.name} onClick={()=>choosePreset(preset)}>{preset.name}</button>)}</div><DemoRange label="户外倾向（x）" value={semanticX} min={-1} max={1} step={.01} onChange={value=>{setSemanticX(value);setQueryName('自定义')}}/><DemoRange label="技术倾向（y）" value={semanticY} min={-1} max={1} step={.01} onChange={value=>{setSemanticY(value);setQueryName('自定义')}}/><div className="query-vector"><span>{queryName}</span>q = ({formatNumber(semanticX)}, {formatNumber(semanticY)})</div><div className="ranking">{!results.length && <p role="status">零向量没有方向，无法计算余弦相似度。请调整任一分量。</p>}{results.map((item,index)=><div key={item.name}><b>{index+1}</b><span>{item.name}<i style={{width:`${(item.score+1)*50}%`}}/></span><strong>{formatNumber(item.score)}</strong></div>)}</div></div><div className="demo-stage search-stage"><header><b>二维语义空间</b><span>夹角越小，余弦相似度越高</span></header><svg viewBox="0 0 340 300" role="img" aria-label="可选择查询预设、编辑查询向量并观察余弦相似度排序"><rect width="340" height="300" rx="20" fill="#f4fcfb"/><line x1="25" y1="150" x2="315" y2="150" stroke="#bcdedb"/><line x1="170" y1="20" x2="170" y2="280" stroke="#bcdedb"/><text x="252" y="143" fill="#6f8888">户外 +</text><text x="8" y="143" fill="#6f8888">− 居家</text><text x="177" y="25" fill="#6f8888">技术 +</text>{searchItems.map((item,index)=>{const point=plot(item.vector);return <g key={item.name}><circle cx={point[0]} cy={point[1]} r="7" fill={index<2?'#27aeb6':'#829fa2'}/><text x={point[0]+8} y={point[1]-7} fill="#52696b">{item.name.slice(0,4)}</text></g>})}<line x1="170" y1="150" x2={qEnd[0]} y2={qEnd[1]} stroke="#147ce5" strokeWidth="4"/><circle cx={qEnd[0]} cy={qEnd[1]} r="7" fill="#fff" stroke="#147ce5" strokeWidth="3"/><text x={qEnd[0]+9} y={qEnd[1]+16} fill="#147ce5">q</text></svg></div></div>
 }
 
 const regressionPoints=[[0,1.1],[1,2.2],[2,2.7],[3,4.3],[4,4.8],[5,6.3],[6,6.6],[7,8.2]]
@@ -444,7 +450,6 @@ function MarkovDemo(){
 }
 function DistributionBars({values}:{values:number[]}){return <div className="distribution-bars"><i style={{width:`${values[0]*100}%`}}/><i style={{width:`${values[1]*100}%`}}/><small>活跃 {formatNumber(values[0]*100)}%</small><small>沉默 {formatNumber(values[1]*100)}%</small></div>}
 
-const SECRET_PRIME = 97
 type SecretShare = { x: number; y: number }
 
 function SecretSharingDemo(){
@@ -463,26 +468,26 @@ function SecretSharingDemo(){
   const determinant=xs.length===3?modPrime((xs[1]-xs[0])*(xs[2]-xs[0])*(xs[2]-xs[1])):null
   const toggleShare=(x:number)=>setSelected(current=>current.includes(x)?current.filter(value=>value!==x):current.length<3?[...current,x].sort((left,right)=>left-right):current)
   const generateScheme=()=>{
-    setSecret(1+Math.floor(Math.random()*80))
-    setCoefficientA(1+Math.floor(Math.random()*30))
-    setCoefficientB(1+Math.floor(Math.random()*30))
+    setSecret(Math.floor(Math.random()*97))
+    setCoefficientA(Math.floor(Math.random()*97))
+    setCoefficientB(Math.floor(Math.random()*97))
     setSelected([1,3,5])
   }
   return <div className="case-demo demo-layout secret-sharing-demo">
     <div className="demo-controls secret-sharing-controls">
-      <span className="demo-label">设计 3-of-5 门限方案</span>
+      <span className="demo-label">设计 3-of-5 门限方案（仅供教学）</span>
       <div className="demo-quick-actions"><button onClick={()=>{setSecret(42);setCoefficientA(17);setCoefficientB(9);setSelected([1,3,5])}}>恢复示例</button><button onClick={generateScheme}>随机生成方案</button></div>
-      <DemoRange label="秘密 s" value={secret} min={1} max={96} step={1} onChange={setSecret}/>
-      <DemoRange label="随机系数 a₁" value={coefficientA} min={0} max={40} step={1} onChange={setCoefficientA}/>
-      <DemoRange label="随机系数 a₂" value={coefficientB} min={1} max={40} step={1} onChange={setCoefficientB}/>
+      <DemoRange label="秘密 s" value={secret} min={0} max={96} step={1} onChange={setSecret}/>
+      <DemoRange label="随机系数 a₁" value={coefficientA} min={0} max={96} step={1} onChange={setCoefficientA}/>
+      <DemoRange label="随机系数 a₂" value={coefficientB} min={0} max={96} step={1} onChange={setCoefficientB}/>
       <div className="secret-polynomial"><span>份额生成多项式</span><strong>f(x) = {secret} + {coefficientA}x + {coefficientB}x²</strong><p>所有结果都取模 {SECRET_PRIME}，运算位于有限域 GF({SECRET_PRIME})。</p></div>
-      <div className={`secret-threshold-status ${selected.length===3?'ready':''}`}><span>当前已选份额</span><strong>{selected.length} / 3</strong><p>{selected.length===3?'达到门限，可以唯一恢复二次多项式。':'低于门限：方程数量少于未知数，秘密不能唯一确定。'}</p></div>
+      <div className={`secret-threshold-status ${selected.length===3?'ready':''}`}><span>当前已选份额</span><strong>{selected.length} / 3</strong><p>{selected.length===3?'达到门限，可以唯一恢复次数不超过 2 的多项式。':'低于门限：方程数量少于未知数，秘密不能唯一确定。'}</p></div>
     </div>
     <div className="demo-stage secret-sharing-stage">
       <header><b>分发 5 份，选择任意 3 份恢复</b><span>点击份额卡片进行选择或取消</span></header>
       <div className="secret-share-grid" aria-label="五份秘密份额">{shares.map(share=>{
         const active=selected.includes(share.x)
-        return <button key={share.x} className={active?'selected':''} aria-pressed={active} onClick={()=>toggleShare(share.x)}><span>P{share.x}</span><strong>({share.x}, {share.y})</strong><small>{active?'已用于恢复':'点击选择'}</small></button>
+        return <button key={share.x} disabled={!active && selected.length === 3} className={active?'selected':''} aria-pressed={active} onClick={()=>toggleShare(share.x)}><span>P{share.x}</span><strong>({share.x}, {share.y})</strong><small>{active?'点击取消':selected.length === 3?'先取消一份':'点击选择'}</small></button>
       })}</div>
       <div className="secret-share-plot">
         <svg viewBox="0 0 640 330" role="img" aria-label="有限域中五个秘密份额的位置图"><title>五份秘密份额</title><desc>横轴是参与者编号 x，纵轴是取模 97 后的份额值 y，选中的三个点用于恢复秘密。</desc><rect width="640" height="330" rx="18" fill="#f8f7ff"/>{[0,24,48,72,96].map(value=>{const y=292-value/96*236;return <g key={value}><line x1="58" y1={y} x2="600" y2={y} stroke="#ddd9f1"/><text x="20" y={y+5} fill="#7d7895">{value}</text></g>})}<line x1="58" y1="56" x2="58" y2="292" stroke="#77718d" strokeWidth="1.5"/><line x1="58" y1="292" x2="600" y2="292" stroke="#77718d" strokeWidth="1.5"/>{shares.map(share=>{const x=80+(share.x-1)*126,y=292-share.y/96*236,active=selected.includes(share.x);return <g key={share.x}><line x1={x} y1="292" x2={x} y2={y} stroke={active?'#6756dd':'#c8c4d8'} strokeDasharray="4 6"/><circle cx={x} cy={y} r={active?9:7} fill={active?'#6756dd':'#fff'} stroke={active?'#6756dd':'#8d88a0'} strokeWidth="3"/><text x={x-8} y="315" fill="#686278">{share.x}</text><text x={x+11} y={y-8} fill={active?'#5944cd':'#77718d'}>P{share.x} ({share.x},{share.y})</text></g>})}<text x="580" y="317" fill="#686278">x</text><text x="28" y="42" fill="#686278">y</text></svg>
@@ -499,24 +504,9 @@ function SecretSharingDemo(){
 }
 
 function SecretMatrix({values,label,vector=false}:{values:Array<Array<number|string>>;label:string;vector?:boolean}){
-  return <div className="secret-matrix-group"><span>{label}</span><div className={`secret-matrix ${vector?'vector':''}`}>{values.map((row,rowIndex)=><div key={rowIndex}>{row.map((value,columnIndex)=><i key={`${rowIndex}-${columnIndex}`}>{value}</i>)}</div>)}</div></div>
+  return <div className="secret-matrix-group"><span>{label}</span><div className={`secret-matrix ${vector?'column-vector':''}`}>{values.map((row,rowIndex)=><div key={rowIndex}>{row.map((value,columnIndex)=><i key={`${rowIndex}-${columnIndex}`}>{value}</i>)}</div>)}</div></div>
 }
 
-function modPrime(value:number){return ((value%SECRET_PRIME)+SECRET_PRIME)%SECRET_PRIME}
-function modularPower(base:number,exponent:number){let result=1,current=modPrime(base),power=exponent;while(power>0){if(power%2===1)result=modPrime(result*current);current=modPrime(current*current);power=Math.floor(power/2)}return result}
-function solveModularSystem(matrix:number[][],values:number[]){
-  const size=values.length
-  const augmented=matrix.map((row,index)=>[...row.map(modPrime),modPrime(values[index])])
-  for(let column=0;column<size;column++){
-    const pivot=augmented.findIndex((row,index)=>index>=column&&row[column]!==0)
-    if(pivot<0)return null
-    ;[augmented[column],augmented[pivot]]=[augmented[pivot],augmented[column]]
-    const inverse=modularPower(augmented[column][column],SECRET_PRIME-2)
-    augmented[column]=augmented[column].map(value=>modPrime(value*inverse))
-    for(let row=0;row<size;row++)if(row!==column){const factor=augmented[row][column];augmented[row]=augmented[row].map((value,index)=>modPrime(value-factor*augmented[column][index]))}
-  }
-  return augmented.map(row=>row[size])
-}
 
 const DEFAULT_IMAGE_SIZE=64
 const DEFAULT_RANK=8
@@ -533,7 +523,13 @@ function SvdDemo(){
   const rows=imageMatrix.length,columns=imageMatrix[0].length,maxRank=Math.min(24,rows,columns)
   const reconstructed=useMemo(()=>lowRankApproximation(imageMatrix,rank),[imageMatrix,rank])
   const originalParameters=rows*columns,parameters=rank*(rows+columns+1)
-  const rmse=Math.sqrt(imageMatrix.flat().reduce((sum,value,index)=>sum+(value-reconstructed.flat()[index])**2,0)/originalParameters)
+  const rmse = useMemo(() => {
+    let squaredError = 0
+    imageMatrix.forEach((row, i) => row.forEach((pixel, j) => {
+      squaredError += (pixel - reconstructed[i][j]) ** 2
+    }))
+    return Math.sqrt(squaredError / originalParameters)
+  }, [imageMatrix, reconstructed, originalParameters])
   useEffect(()=>{const image=new Image();image.onload=()=>{const matrix=imageToGrayscaleMatrix(image,DEFAULT_IMAGE_SIZE,DEFAULT_IMAGE_SIZE);setDefaultImage(matrix);if(showingDefault.current)setImageMatrix(matrix)};image.onerror=()=>setLoadError('内置 Lena 图片读取失败。');image.src=LENA_IMAGE_PATH},[])
   const handleImageUpload=(event:ChangeEvent<HTMLInputElement>)=>{
     const file=event.currentTarget.files?.[0]
